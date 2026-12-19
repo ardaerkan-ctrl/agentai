@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Powered Study Assistant Agent</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Marked.js for Markdown Rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        academic: {
+                            50: '#f0f5ff',
+                            100: '#e0ebff',
+                            200: '#c7d9fe',
+                            500: '#3b66f5',
+                            600: '#254ee0',
+                            700: '#1d3cc4',
+                            800: '#1b319c',
+                            900: '#1c2d7a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom Markdown Styling */
+        .prose-academic h1, .prose-academic h2, .prose-academic h3 {
+            font-weight: 600;
+            color: #0f172a;
+            margin-top: 1.1em;
+            margin-bottom: 0.5em;
+        }
+        .prose-academic h1 { font-size: 1.35rem; }
+        .prose-academic h2 { font-size: 1.15rem; }
+        .prose-academic h3 { font-size: 1rem; }
+        .prose-academic p { margin-bottom: 0.75em; line-height: 1.65; }
+        .prose-academic ul, .prose-academic ol {
+            margin-left: 1.25rem;
+            margin-bottom: 0.75em;
+            list-style-type: disc;
+        }
+        .prose-academic ol { list-style-type: decimal; }
+        .prose-academic li { margin-bottom: 0.35em; line-height: 1.55; }
+        .prose-academic strong { font-weight: 600; color: #1e293b; }
+        .prose-academic code {
+            background-color: #f1f5f9;
+            padding: 0.15em 0.4em;
+            border-radius: 0.375rem;
+            font-size: 0.875em;
+            color: #1d3cc4;
+        }
+        .prose-academic pre {
+            background-color: #0f172a;
+            color: #e2e8f0;
+            padding: 0.85rem;
+            border-radius: 0.75rem;
+            overflow-x: auto;
+            margin: 0.75em 0;
+        }
+        .prose-academic pre code {
+            background: transparent;
+            color: inherit;
+            padding: 0;
+        }
+        .prose-academic table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 0.75em 0;
+            font-size: 0.9rem;
+        }
+        .prose-academic th, .prose-academic td {
+            border: 1px solid #e2e8f0;
+            padding: 0.55rem 0.75rem;
+            text-align: left;
+        }
+        .prose-academic th {
+            background-color: #f8fafc;
+            font-weight: 600;
+            color: #1e293b;
+        }
+        .prose-academic blockquote {
+            border-left: 4px solid #3b66f5;
+            padding-left: 0.9rem;
+            color: #475569;
+            font-style: italic;
+            margin: 0.75em 0;
+        }
+        /* Subtle scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        /* Typing dots animation */
+        @keyframes blink {
+            0%, 80%, 100% { opacity: 0.25; }
+            40% { opacity: 1; }
+        }
+        .dot-1 { animation: blink 1.4s infinite 0s; }
+        .dot-2 { animation: blink 1.4s infinite 0.2s; }
+        .dot-3 { animation: blink 1.4s infinite 0.4s; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 translate-y-2 opacity-0">
+        <div class="bg-slate-900 text-white text-sm px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+            </svg>
+            <span id="toastMessage">Copied to clipboard!</span>
+        </div>
+    </div>
+
+    <!-- Main App Container -->
+    <div class="flex flex-col md:flex-row min-h-screen w-full">
+
+        <!-- Sidebar Navigation (Desktop) / Top Header (Mobile) -->
+        <aside class="w-full md:w-72 bg-white border-b md:border-b-0 md:border-r border-slate-200 flex-shrink-0 flex flex-col">
+            <!-- Brand -->
+            <div class="p-5 flex items-center justify-between md:justify-start gap-3 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-academic-600 text-white flex items-center justify-center shadow-sm">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="font-bold text-slate-900 leading-tight text-base">StudyAgent AI</h1>
+                        <p class="text-xs text-slate-500">University Study Assistant</p>
+                    </div>
+                </div>
+                <span class="md:hidden inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Online
+                </span>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <nav class="p-3 flex md:flex-col gap-1.5 overflow-x-auto md:overflow-visible flex-1" id="navTabs">
+                <button onclick="switchTab('qa')" data-tab="qa" class="nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all whitespace-nowrap bg-academic-50 text-academic-700 border border-academic-200 shadow-sm">
+                    <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path>
+                    </svg>
+                    <span>Ask &amp; Q&amp;A</span>
+                </button>
+
+                <button onclick="switchTab('explain')" data-tab="explain" class="nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all whitespace-nowrap text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent">
+                    <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
+                    </svg>
+                    <span>Explain Topic</span>
+                </button>
+
+                <button onclick="switchTab('summarize')" data-tab="summarize" class="nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all whitespace-nowrap text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent">
+                    <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                    <span>Material Summarizer</span>
+                </button>
+
+                <button onclick="switchTab('planner')" data-tab="planner" class="nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all whitespace-nowrap text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent">
+                    <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                    </svg>
+                    <span>Study Planner</span>
+                </button>
+            </nav>
+
+            <!-- Sidebar Footer Info (Desktop) -->
+            <div class="hidden md:block p-4 m-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                <div class="flex items-center gap-2 mb-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span class="text-xs font-semibold text-slate-700">Gemini AI Powered</span>
+                </div>
+                <p class="text-xs text-slate-500 leading-relaxed">
+                    Tailored academic prompts for Q&amp;A, step-by-step explanations, note summaries, and personalized study schedules.
+                </p>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 flex flex-col max-h-screen overflow-hidden">
+
+            <!-- Top Bar -->
+            <header class="bg-white border-b border-slate-200 px-5 py-3.5 flex items-center justify-between flex-shrink-0">
+                <div>
+                    <h2 id="headerTitle" class="text-lg font-semibold text-slate-900">Ask &amp; Q&amp;A</h2>
+                    <p id="headerSubtitle" class="text-xs text-slate-500">Ask any academic question and get clear, structured answers.</p>
+                </div>
+                <button id="clearChatBtn" onclick="clearChat()" class="text-xs font-medium text-slate-600 hover:text-red-600 px-3 py-1.5 rounded-lg border border-slate-200 hover:border-red-200 hover:bg-red-50 transition-colors flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                    </svg>
+                    <span>Clear Chat</span>
+                </button>
+            </header>
+
+            <!-- PANEL 1: ASK & Q&A -->
+            <section id="panel-qa" class="tab-panel flex-1 flex flex-col overflow-hidden p-4 md:p-6 gap-4">
+                <!-- Quick Prompts -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-medium text-slate-500 mr-1">Try asking:</span>
+                    <button onclick="setQAPrompt('What is the difference between supervised and unsupervised learning? Give examples.')" class="text-xs bg-white hover:bg-academic-50 text-slate-700 hover:text-academic-700 border border-slate-200 hover:border-academic-200 px-3 py-1.5 rounded-full transition-colors">
+                        Supervised vs. Unsupervised Learning
+                    </button>
+                    <button onclick="setQAPrompt('Explain Big O notation and compare O(n), O(log n), and O(n^2).')" class="text-xs bg-white hover:bg-academic-50 text-slate-700 hover:text-academic-700 border border-slate-200 hover:border-academic-200 px-3 py-1.5 rounded-full transition-colors">
+                        Big O Notation Comparison
+                    </button>
+                    <button onclick="setQAPrompt('How does the Federal Reserve control inflation?')" class="text-xs bg-white hover:bg-academic-50 text-slate-700 hover:text-academic-700 border border-slate-200 hover:border-academic-200 px-3 py-1.5 rounded-full transition-colors">
+                        Controlling Inflation
+                    </button>
+                </div>
+
+                <!-- Chat Messages Container -->
+                <div id="chatMessages" class="flex-1 overflow-y-auto space-y-4 pr-1">
+                    <!-- Welcome Message -->
+                    <div class="flex items-start gap-3">
+                        <div class="w-8 h-8 rounded-full bg-academic-600 text-white flex items-center justify-center flex-shrink-0 text-xs font-semibold">AI</div>
+                        <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm max-w-3xl">
+                            <p class="text-sm text-slate-700 leading-relaxed">
+                                Hello! I'm your <strong>AI Study Assistant Agent</strong>. Ask me anything about your courses—from computer science and math to economics, biology, or literature. I'll give you structured, easy-to-follow answers!
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chat Input Bar -->
+                <form onsubmit="handleQASubmit(event)" class="bg-white border border-slate-200 rounded-2xl p-2 shadow-sm flex items-end gap-2">
+                    <textarea id="qaInput" rows="1" placeholder="Ask an academic question (Press Enter to send, Shift+Enter for new line)..." class="flex-1 resize-none border-0 focus:ring-0 focus:outline-none text-sm text-slate-800 placeholder-slate-400 px-3 py-2 max-h-32" onkeydown="handleQAKeydown(event)"></textarea>
+                    <button id="qaSendBtn" type="submit" class="bg-academic-600 hover:bg-academic-700 disabled:bg-slate-300 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition-colors flex items-center gap-1.5 flex-shrink-0">
+                        <span>Send</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
+                        </svg>
+                    </button>
+                </form>
+            </section>
+
+            <!-- PANEL 2: EXPLAIN TOPIC -->
+            <section id="panel-explain" class="tab-panel hidden flex-1 overflow-y-auto p-4 md:p-6">
+                <div class="max-w-4xl mx-auto space-y-5">
+                    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-medium text-slate-500">Sample topics:</span>
+                            <button onclick="setExplainTopic('Recursion in Programming')" class="text-xs bg-slate-50 hover:bg-academic-50 text-slate-700 hover:text-academic-700 border border-slate-200 px-3 py-1 rounded-full transition-colors">Recursion</button>
+                            <button onclick="setExplainTopic('Gradient Descent in Machine Learning')" class="text-xs bg-slate-50 hover:bg-academic-50 text-slate-700 hover:text-academic-700 border border-slate-200 px-3 py-1 rounded-full transition-colors">Gradient Descent</button>
+                            <button onclick="setExplainTopic('Second Law of Thermodynamics')" class="text-xs bg-slate-50 hover:bg-academic-50 text-slate-700 hover:text-academic-700 border border-slate-200 px-3 py-1 rounded-full transition-colors">2nd Law of Thermodynamics</button>
+                            <button onclick="setExplainTopic('Price Elasticity of Demand')" class="text-xs bg-slate-50 hover:bg-academic-50 text-slate-700 hover:text-academic-700 border border-slate-200 px-3 py-1 rounded-full transition-colors">Price Elasticity</button>
+                        </div>
+
+                        <div>
+                            <label for="explainTopicInput" class="block text-sm font-medium text-slate-700 mb-1.5">What difficult topic would you like explained?</label>
+                            <input id="explainTopicInput" type="text" placeholder="e.g., Dijkstra's Algorithm, Quantum Entanglement, Normalization in SQL..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-academic-500 focus:ring-2 focus:ring-academic-100 focus:outline-none text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-2">Explanation Level</label>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="explainLevel" value="Beginner" class="peer sr-only" checked>
+                                    <div class="p-3 rounded-xl border border-slate-200 peer-checked:border-academic-600 peer-checked:bg-academic-50 transition-all">
+                                        <div class="text-sm font-semibold text-slate-800">Beginner</div>
+                                        <div class="text-xs text-slate-500">Simple analogies, no jargon</div>
+                                    </div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="explainLevel" value="Undergraduate" class="peer sr-only">
+                                    <div class="p-3 rounded-xl border border-slate-200 peer-checked:border-academic-600 peer-checked:bg-academic-50 transition-all">
+                                        <div class="text-sm font-semibold text-slate-800">Undergraduate</div>
+                                        <div class="text-xs text-slate-500">Technical depth &amp; examples</div>
+                                    </div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="explainLevel" value="Exam-Focused" class="peer sr-only">
+                                    <div class="p-3 rounded-xl border border-slate-200 peer-checked:border-academic-600 peer-checked:bg-academic-50 transition-all">
+                                        <div class="text-sm font-semibold text-slate-800">Exam-Focused</div>
+                                        <div class="text-xs text-slate-500">Key definitions, traps &amp; Qs</div>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <button id="explainBtn" onclick="handleExplain()" class="w-full sm:w-auto bg-academic-600 hover:bg-academic-700 disabled:bg-slate-300 text-white px-6 py-2.5 rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                            </svg>
+                            <span>Explain Step-by-Step</span>
+                        </button>
+                    </div>
+
+                    <!-- Output Card -->
+                    <div id="explainResultCard" class="hidden bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+                        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+                            <h3 class="text-sm font-semibold text-slate-900">Structured Explanation</h3>
+                            <button onclick="copyContent('explainOutput')" class="text-xs font-medium text-academic-600 hover:text-academic-700 px-2.5 py-1 rounded-lg hover:bg-academic-50 transition-colors">Copy</button>
+                        </div>
+                        <div id="explainOutput" class="prose-academic text-sm text-slate-700"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PANEL 3: MATERIAL SUMMARIZER -->
+            <section id="panel-summarize" class="tab-panel hidden flex-1 overflow-y-auto p-4 md:p-6">
+                <div class="max-w-4xl mx-auto space-y-5">
+                    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-medium text-slate-500">Load sample notes:</span>
+                            <div class="flex flex-wrap gap-2">
+                                <button onclick="loadSampleNotes('ai')" class="text-xs bg-slate-50 hover:bg-academic-50 text-slate-700 hover:text-academic-700 border border-slate-200 px-3 py-1 rounded-full transition-colors">AI Agents Lecture</button>
+                                <button onclick="loadSampleNotes('bio')" class="text-xs bg-slate-50 hover:bg-academic-50 text-slate-700 hover:text-academic-700 border border-slate-200 px-3 py-1 rounded-full transition-colors">Cellular Respiration</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="summarizeInput" class="block text-sm font-medium text-slate-700 mb-1.5">Paste your lecture notes or study material</label>
+                            <textarea id="summarizeInput" rows="7" placeholder="Paste text from slides, articles, or textbooks here..." class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-academic-500 focus:ring-2 focus:ring-academic-100 focus:outline-none text-sm resize-y"></textarea>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 mb-2">Summary Format</label>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="summaryFormat" value="Key Bullet Points" class="peer sr-only" checked>
+                                    <div class="p-3 rounded-xl border border-slate-200 peer-checked:border-academic-600 peer-checked:bg-academic-50 transition-all">
+                                        <div class="text-sm font-semibold text-slate-800">Key Bullet Points</div>
+                                        <div class="text-xs text-slate-500">Scannable main takeaways</div>
+                                    </div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="summaryFormat" value="Concise Paragraph" class="peer sr-only">
+                                    <div class="p-3 rounded-xl border border-slate-200 peer-checked:border-academic-600 peer-checked:bg-academic-50 transition-all">
+                                        <div class="text-sm font-semibold text-slate-800">Concise Paragraph</div>
+                                        <div class="text-xs text-slate-500">Short executive overview</div>
+                                    </div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="summaryFormat" value="Flashcards/Takeaways" class="peer sr-only">
+                                    <div class="p-3 rounded-xl border border-slate-200 peer-checked:border-academic-600 peer-checked:bg-academic-50 transition-all">
+                                        <div class="text-sm font-semibold text-slate-800">Flashcards / Takeaways</div>
+                                        <div class="text-xs text-slate-500">Q&amp;A cards for active recall</div>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <button id="summarizeBtn" onclick="handleSummarize()" class="w-full sm:w-auto bg-academic-600 hover:bg-academic-700 disabled:bg-slate-300 text-white px-6 py-2.5 rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h10M4 18h7"></path>
+                            </svg>
+                            <span>Generate Summary</span>
+                        </button>
+                    </div>
+
+                    <!-- Output Card -->
+                    <div id="summarizeResultCard" class="hidden bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+                        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+                            <h3 class="text-sm font-semibold text-slate-900">Summary Output</h3>
+                            <button onclick="copyContent('summarizeOutput')" class="text-xs font-medium text-academic-600 hover:text-academic-700 px-2.5 py-1 rounded-lg hover:bg-academic-50 transition-colors">Copy</button>
+                        </div>
+                        <div id="summarizeOutput" class="prose-academic text-sm text-slate-700"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- PANEL 4: STUDY PLANNER -->
+            <section id="panel-planner" class="tab-panel hidden flex-1 overflow-y-auto p-4 md:p-6">
+                <div class="max-w-4xl mx-auto space-y-5">
+                    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-medium text-slate-500">Quick fill:</span>
+                            <button onclick="fillSamplePlanner('cs')" class="text-xs bg-slate-50 hover:bg-academic-50 text-slate-700 hover:text-academic-700 border border-slate-200 px-3 py-1 rounded-full transition-colors">CS Finals Week</button>
+                            <button onclick="fillSamplePlanner('eng')" class="text-xs bg-slate-50 hover:bg-academic-50 text-slate-700 hover:text-academic-700 border border-slate-200 px-3 py-1 rounded-full transition-colors">Calculus &amp; Physics Midterm</button>
+                        </div>
+
+                        <div>
+                            <label for="plannerCourses" class="block text-sm font-medium text-slate-700 mb-1.5">Courses &amp; Topics to Cover</label>
+                            <textarea id="plannerCourses" rows="3" placeholder="e.g., Data Structures (Trees, Graphs, DP), Database Systems (SQL, Normalization), Linear Algebra (Eigenvalues)" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-academic-500 focus:ring-2 focus:ring-academic-100 focus:outline-none text-sm"></textarea>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label for="plannerDays" class="block text-sm font-medium text-slate-700 mb-1.5">Days Available / Exam Date</label>
+                                <input id="plannerDays" type="text" placeholder="e.g., 7 days (or Dec 25, 2026)" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-academic-500 focus:ring-2 focus:ring-academic-100 focus:outline-none text-sm">
+                            </div>
+                            <div>
+                                <label for="plannerHours" class="block text-sm font-medium text-slate-700 mb-1.5">Daily Study Hours</label>
+                                <input id="plannerHours" type="number" min="1" max="14" value="3" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-academic-500 focus:ring-2 focus:ring-academic-100 focus:outline-none text-sm">
+                            </div>
+                        </div>
+
+                        <button id="plannerBtn" onclick="handlePlanner()" class="w-full sm:w-auto bg-academic-600 hover:bg-academic-700 disabled:bg-slate-300 text-white px-6 py-2.5 rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+                            </svg>
+                            <span>Generate Study Schedule</span>
+                        </button>
+                    </div>
+
+                    <!-- Output Card -->
+                    <div id="plannerResultCard" class="hidden bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+                        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+                            <h3 class="text-sm font-semibold text-slate-900">Your Personalized Study Plan</h3>
+                            <button onclick="copyContent('plannerOutput')" class="text-xs font-medium text-academic-600 hover:text-academic-700 px-2.5 py-1 rounded-lg hover:bg-academic-50 transition-colors">Copy</button>
+                        </div>
+                        <div id="plannerOutput" class="prose-academic text-sm text-slate-700 overflow-x-auto"></div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        // ============================================================
+        // GEMINI API CONFIGURATION
+        // ============================================================
+        const apiKey = "";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+        // Helper: Call Gemini API with exponential backoff
+        async function callGeminiAPI(contents, systemPrompt, retries = 3) {
+            const payload = {
+                contents: contents,
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                }
+            };
+
+            let delay = 1000;
+            for (let attempt = 0; attempt <= retries; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        if (response.status === 429 && attempt < retries) {
+                            await new Promise(res => setTimeout(res, delay));
+                            delay *= 2;
+                            continue;
+                        }
+                        throw new Error(`API error: ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!text) throw new Error("Empty response from AI model.");
+                    return text;
+                } catch (err) {
+                    if (attempt === retries) throw err;
+                    await new Promise(res => setTimeout(res, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        // ============================================================
+        // TAB NAVIGATION & UI HELPERS
+        // ============================================================
+        const tabMeta = {
+            qa: {
+                title: 'Ask & Q&A',
+                subtitle: 'Ask any academic question and get clear, structured answers.'
+            },
+            explain: {
+                title: 'Explain Topic',
+                subtitle: 'Break down complex topics step-by-step at your preferred level.'
+            },
+            summarize: {
+                title: 'Material Summarizer',
+                subtitle: 'Turn long lecture notes into concise bullets, paragraphs, or flashcards.'
+            },
+            planner: {
+                title: 'Study Planner',
+                subtitle: 'Create a realistic, personalized study schedule tailored to your exams.'
+            }
+        };
+
+        function switchTab(tabId) {
+            // Update panels
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            document.getElementById(`panel-${tabId}`).classList.remove('hidden');
+
+            // Update nav buttons
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabId) {
+                    btn.className = 'nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all whitespace-nowrap bg-academic-50 text-academic-700 border border-academic-200 shadow-sm';
+                } else {
+                    btn.className = 'nav-btn flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all whitespace-nowrap text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-transparent';
+                }
+            });
+
+            // Update header
+            document.getElementById('headerTitle').textContent = tabMeta[tabId].title;
+            document.getElementById('headerSubtitle').textContent = tabMeta[tabId].subtitle;
+            document.getElementById('clearChatBtn').style.display = tabId === 'qa' ? 'flex' : 'none';
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 10);
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.classList.add('hidden'), 300);
+            }, 2200);
+        }
+
+        function copyContent(elementId) {
+            const el = document.getElementById(elementId);
+            const text = el.innerText;
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showToast('Copied to clipboard!');
+        }
+
+        function renderMarkdown(text) {
+            return marked.parse(text);
+        }
+
+        function getLoadingHTML(label = "Thinking") {
+            return `
+                <div class="flex items-center gap-2 text-slate-500 text-sm py-2">
+                    <span>${label}</span>
+                    <span class="flex gap-1">
+                        <span class="w-1.5 h-1.5 bg-academic-500 rounded-full dot-1"></span>
+                        <span class="w-1.5 h-1.5 bg-academic-500 rounded-full dot-2"></span>
+                        <span class="w-1.5 h-1.5 bg-academic-500 rounded-full dot-3"></span>
+                    </span>
+                </div>
+            `;
+        }
+
+        // ============================================================
+        // FEATURE 1: ASK & Q&A
+        // ============================================================
+        let chatHistory = [];
+        const QA_SYSTEM_PROMPT = `You are an expert, friendly university-level AI Study Assistant Agent.
+Answer the student's academic questions clearly, accurately, and in a well-structured Markdown format.
+- Start with a direct, concise answer.
+- Use headings, bullet points, or short examples to aid understanding.
+- End with a brief "Quick Tip" or follow-up study suggestion when helpful.`;
+
+        function setQAPrompt(text) {
+            const input = document.getElementById('qaInput');
+            input.value = text;
+            input.focus();
+        }
+
+        function handleQAKeydown(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleQASubmit(e);
+            }
+        }
+
+        function clearChat() {
+            chatHistory = [];
+            const container = document.getElementById('chatMessages');
+            container.innerHTML = `
+                <div class="flex items-start gap-3">
+                    <div class="w-8 h-8 rounded-full bg-academic-600 text-white flex items-center justify-center flex-shrink-0 text-xs font-semibold">AI</div>
+                    <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm max-w-3xl">
+                        <p class="text-sm text-slate-700 leading-relaxed">
+                            Chat cleared! What would you like to study next?
+                        </p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function appendChatMessage(role, htmlContent, id = '') {
+            const container = document.getElementById('chatMessages');
+            const wrapper = document.createElement('div');
+            if (id) wrapper.id = id;
+
+            if (role === 'user') {
+                wrapper.className = 'flex items-start gap-3 justify-end';
+                wrapper.innerHTML = `
+                    <div class="bg-academic-600 text-white rounded-2xl rounded-tr-sm px-4 py-2.5 shadow-sm max-w-2xl text-sm leading-relaxed whitespace-pre-wrap">${htmlContent}</div>
+                    <div class="w-8 h-8 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center flex-shrink-0 text-xs font-semibold">You</div>
+                `;
+            } else {
+                wrapper.className = 'flex items-start gap-3';
+                wrapper.innerHTML = `
+                    <div class="w-8 h-8 rounded-full bg-academic-600 text-white flex items-center justify-center flex-shrink-0 text-xs font-semibold">AI</div>
+                    <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm max-w-3xl prose-academic text-sm text-slate-700">${htmlContent}</div>
+                `;
+            }
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+            return wrapper;
+        }
+
+        async function handleQASubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('qaInput');
+            const sendBtn = document.getElementById('qaSendBtn');
+            const question = input.value.trim();
+            if (!question) return;
+
+            input.value = '';
+            sendBtn.disabled = true;
+
+            const safeText = question.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            appendChatMessage('user', safeText);
+            chatHistory.push({ role: 'user', parts: [{ text: question }] });
+
+            const loadingId = 'msg-loading-' + Date.now();
+            appendChatMessage('ai', getLoadingHTML('Thinking'), loadingId);
+
+            try {
+                const reply = await callGeminiAPI(chatHistory, QA_SYSTEM_PROMPT);
+                chatHistory.push({ role: 'model', parts: [{ text: reply }] });
+                const loadingEl = document.getElementById(loadingId);
+                if (loadingEl) {
+                    loadingEl.querySelector('.prose-academic').innerHTML = renderMarkdown(reply);
+                }
+            } catch (err) {
+                const loadingEl = document.getElementById(loadingId);
+                if (loadingEl) {
+                    loadingEl.querySelector('.prose-academic').innerHTML = `<p class="text-red-600">Sorry, I encountered an error connecting to the AI service. Please try again.</p>`;
+                }
+            } finally {
+                sendBtn.disabled = false;
+                const container = document.getElementById('chatMessages');
+                container.scrollTop = container.scrollHeight;
+            }
+        }
+
+        // ============================================================
+        // FEATURE 2: EXPLAIN TOPIC
+        // ============================================================
+        function setExplainTopic(topic) {
+            document.getElementById('explainTopicInput').value = topic;
+        }
+
+        async function handleExplain() {
+            const topic = document.getElementById('explainTopicInput').value.trim();
+            if (!topic) {
+                showToast('Please enter a topic first.');
+                return;
+            }
+            const level = document.querySelector('input[name="explainLevel"]:checked').value;
+            const btn = document.getElementById('explainBtn');
+            const card = document.getElementById('explainResultCard');
+            const output = document.getElementById('explainOutput');
+
+            btn.disabled = true;
+            card.classList.remove('hidden');
+            output.innerHTML = getLoadingHTML(`Preparing ${level} explanation`);
+
+            const systemPrompt = `You are a university tutor AI specializing in breaking down difficult concepts.
+Adapt your explanation strictly to the requested level:
+- Beginner: Simple everyday analogies, zero unnecessary jargon, encouraging tone.
+- Undergraduate: Formal concepts, clear mechanisms, structured definitions, and concrete academic examples.
+- Exam-Focused: High-yield definitions, common exam traps, key formulas/comparisons, and 2 practice exam questions with brief answers.
+Use clean Markdown headings, numbered steps, and bullet points.`;
+
+            const userPrompt = `Explain the topic "${topic}" at a ${level} level with step-by-step clarity and examples.`;
+
+            try {
+                const reply = await callGeminiAPI([{ role: 'user', parts: [{ text: userPrompt }] }], systemPrompt);
+                output.innerHTML = renderMarkdown(reply);
+            } catch (err) {
+                output.innerHTML = `<p class="text-red-600">Failed to generate explanation. Please try again.</p>`;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // ============================================================
+        // FEATURE 3: MATERIAL SUMMARIZER
+        // ============================================================
+        const sampleNotes = {
+            ai: `An AI agent is a computational system capable of perceiving its environment through sensors and acting upon that environment through actuators to achieve specific goals. Modern LLM-based agents extend this paradigm by using a Large Language Model as the core reasoning engine. They typically consist of four key components: a profile/persona (system prompt), memory (short-term context window and long-term vector databases), planning (breaking complex tasks into subtasks via Chain-of-Thought or ReAct), and action/tool use (calling APIs, searching the web, or executing Python code). Unlike simple chatbots that only generate single-turn text, AI agents can iteratively evaluate their own outputs and take multi-step actions to solve complex user problems.`,
+            bio: `Cellular respiration is the metabolic process by which cells convert glucose and oxygen into adenosine triphosphate (ATP), the energy currency of the cell, releasing carbon dioxide and water as byproducts. It occurs in three main stages: Glycolysis takes place in the cytoplasm and splits one glucose molecule into two pyruvate molecules, producing a net gain of 2 ATP and 2 NADH. The Citric Acid Cycle (Krebs Cycle) occurs in the mitochondrial matrix, completely oxidizing acetyl-CoA to produce CO2, NADH, FADH2, and 2 ATP. Finally, Oxidative Phosphorylation occurs along the inner mitochondrial membrane via the electron transport chain and chemiosmosis, generating approximately 26 to 28 ATP using oxygen as the final electron acceptor.`
+        };
+
+        function loadSampleNotes(key) {
+            document.getElementById('summarizeInput').value = sampleNotes[key];
+        }
+
+        async function handleSummarize() {
+            const text = document.getElementById('summarizeInput').value.trim();
+            if (!text) {
+                showToast('Please paste some study material first.');
+                return;
+            }
+            const format = document.querySelector('input[name="summaryFormat"]:checked').value;
+            const btn = document.getElementById('summarizeBtn');
+            const card = document.getElementById('summarizeResultCard');
+            const output = document.getElementById('summarizeOutput');
+
+            btn.disabled = true;
+            card.classList.remove('hidden');
+            output.innerHTML = getLoadingHTML(`Generating ${format}`);
+
+            const systemPrompt = `You are an expert academic summarizer. Condense the provided lecture notes or study material accurately without losing critical facts.
+Format the output strictly according to the requested format:
+- Key Bullet Points: Group into logical sections with bold lead-in terms and crisp bullet points.
+- Concise Paragraph: Write 1–2 polished, cohesive paragraphs capturing the core thesis and supporting points.
+- Flashcards/Takeaways: Create 5–7 numbered Question/Answer flashcards (format: **Q:** ... \n **A:** ...) ideal for active recall studying.`;
+
+            const userPrompt = `Summarize the following study material as "${format}":\n\n${text}`;
+
+            try {
+                const reply = await callGeminiAPI([{ role: 'user', parts: [{ text: userPrompt }] }], systemPrompt);
+                output.innerHTML = renderMarkdown(reply);
+            } catch (err) {
+                output.innerHTML = `<p class="text-red-600">Failed to generate summary. Please try again.</p>`;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // ============================================================
+        // FEATURE 4: STUDY PLANNER
+        // ============================================================
+        function fillSamplePlanner(type) {
+            if (type === 'cs') {
+                document.getElementById('plannerCourses').value = 'Data Structures (Trees, Graphs, Dynamic Programming), Database Systems (SQL Joins, Normalization), Operating Systems (Threads, Deadlocks)';
+                document.getElementById('plannerDays').value = '6 days';
+                document.getElementById('plannerHours').value = '4';
+            } else {
+                document.getElementById('plannerCourses').value = 'Calculus II (Integration Techniques, Taylor Series), Physics I (Work & Energy, Rotational Motion)';
+                document.getElementById('plannerDays').value = '5 days';
+                document.getElementById('plannerHours').value = '3';
+            }
+        }
+
+        async function handlePlanner() {
+            const courses = document.getElementById('plannerCourses').value.trim();
+            const days = document.getElementById('plannerDays').value.trim();
+            const hours = document.getElementById('plannerHours').value.trim();
+
+            if (!courses || !days || !hours) {
+                showToast('Please fill in all study planner fields.');
+                return;
+            }
+
+            const btn = document.getElementById('plannerBtn');
+            const card = document.getElementById('plannerResultCard');
+            const output = document.getElementById('plannerOutput');
+
+            btn.disabled = true;
+            card.classList.remove('hidden');
+            output.innerHTML = getLoadingHTML('Building your study schedule');
+
+            const systemPrompt = `You are a personalized academic coach and study planner AI.
+Generate a realistic, balanced, and actionable study schedule in clean Markdown:
+- Include a Markdown table with columns: Day, Focus Topics, Activities/Methods, and Time Allocation.
+- Incorporate evidence-based study strategies (active recall, spaced repetition, practice problems, short breaks/Pomodoro).
+- End with a short "Personalized Recommendations" section with 3 practical tips to stay consistent and avoid burnout.`;
+
+            const userPrompt = `Create a study schedule for these details:
+- Courses & Topics: ${courses}
+- Days Available / Exam Date: ${days}
+- Daily Study Hours: ${hours} hours/day`;
+
+            try {
+                const reply = await callGeminiAPI([{ role: 'user', parts: [{ text: userPrompt }] }], systemPrompt);
+                output.innerHTML = renderMarkdown(reply);
+            } catch (err) {
+                output.innerHTML = `<p class="text-red-600">Failed to generate study plan. Please try again.</p>`;
+            } finally {
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
